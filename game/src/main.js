@@ -1,19 +1,17 @@
-// Ember Post: Night Lantern Run — boot, the fixed-step loop, and the screen flow between
-// title, flight and the settlement ledger. Rendering and rules live in their own files;
-// this one only wires input to the model and the model to the canvas.
-import { STEP } from './config.js';
-import { makePlane, stepPlane } from './flight.js';
-import { drawHud, drawLedger, drawTitle } from './hud.js';
+// PERFECT RELEASE — boot, the fixed-step loop, and the flow between the rail, the
+// flight and the results. Rules live in physics.js and course.js; drawing lives in
+// render.js and hud.js. This file only wires the one button to the model.
+import { GRADES, NEEDLE_SPEED, STEP } from './config.js';
+import { makeCourse, settleThrow, stepCourse, thermalAt } from './course.js';
+import { drawHud, drawResults, drawTitle } from './hud.js';
 import { makeInput } from './input.js';
-import { dropMarker, makeSortie, objectiveOf, stepSortie } from './missions.js';
+import { launch, makePlane, stepPlane, sweepNeedle } from './physics.js';
 import { SCREEN, drawScene, makeCamera } from './render.js';
 import { stageShot } from './shots.js';
-import { makeWorld } from './world.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const status = document.getElementById('status');
-const world = makeWorld();
 const input = makeInput(canvas);
 
 let cam = makeCamera(window.innerWidth, window.innerHeight);
@@ -26,18 +24,34 @@ window.addEventListener('resize', resize);
 resize();
 
 let plane = makePlane();
-let sortie = makeSortie(0);
+let course = makeCourse(0);
+let throwIndex = 0;
 let screen = SCREEN.TITLE;
-let cockpit = false;
-let paused = false;
+let results = [];
 let best = 0;
+let flash = null;
+let charging = false;
 
-function startSortie(index) {
+function totalScore() {
+  return results.reduce((sum, r) => sum + r.total, 0);
+}
+
+function gradeOf(total) {
+  return GRADES.find((g) => total >= g.at).grade;
+}
+
+function startThrow(index) {
+  throwIndex = index;
   plane = makePlane();
-  sortie = makeSortie(index);
-  screen = SCREEN.FLY;
-  paused = false;
-  status.textContent = `${sortie.name}. ${sortie.goal}`;
+  course = makeCourse(index);
+  screen = SCREEN.TITLE;
+  charging = false;
+  flash = null;
+  status.textContent = `${course.spec.name}. Hold to charge, release in the green.`;
+}
+
+function announce(text, colour, seconds = 1.4) {
+  flash = { text, colour, until: course.t + seconds };
 }
 
 const params = new URLSearchParams(window.location.search);
@@ -49,19 +63,20 @@ if (shotName) {
   cam = makeCamera(canvas.width, canvas.height);
   const staged = stageShot(shotName);
   plane = staged.p;
-  sortie = staged.s;
+  course = staged.course;
   screen = staged.screen;
-  cockpit = staged.cockpit;
-  drawFrame(staged.marker);
+  throwIndex = staged.throwIndex;
+  results = staged.results;
+  flash = staged.flash;
+  drawFrame();
   if (params.has('export')) {
-    // Maker's screenshot export: the canvas itself, saved as a JPEG download.
-    const names = { cover: '1-cover.jpg', beacon: '2-beacon.jpg', fault: '3-fault.jpg', ledger: '4-ledger.jpg' };
+    const names = { cover: '1-cover.jpg', launch: '2-launch.jpg', rings: '3-rings.jpg', results: '4-results.jpg' };
     canvas.toBlob((blob) => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = names[shotName] || 'shot.jpg';
       a.click();
-    }, 'image/jpeg', 0.85);
+    }, 'image/jpeg', 0.88);
   }
 } else {
   let last = performance.now();
@@ -73,56 +88,55 @@ if (shotName) {
       tick();
       acc -= STEP;
     }
-    drawFrame(null);
+    drawFrame();
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 }
 
 function tick() {
-  const pressed = input.pressed;
-  if (pressed.has('c') || pressed.has('C')) cockpit = !cockpit;
-  if (pressed.has('p') || pressed.has('P')) paused = !paused;
   if (screen === SCREEN.TITLE) {
-    if (pressed.has('1')) startSortie(0);
-    else if (pressed.has('2')) startSortie(1);
-    else if (pressed.has('3')) startSortie(2);
-    else if (pressed.has('Enter')) startSortie(sortie.index);
-  } else if (screen === SCREEN.LEDGER) {
-    if (pressed.has('Enter')) {
-      if (sortie.index < 2) startSortie(sortie.index + 1);
-      else { screen = SCREEN.TITLE; }
-    } else if (pressed.has('r') || pressed.has('R')) startSortie(sortie.index);
-  } else if (!paused) {
-    if (pressed.has('r') || pressed.has('R')) { startSortie(sortie.index); }
-    else {
-      const state = input.read();
-      if (state.brake) state.throttleDelta = -1;
-      // A live fault takes the pilot's 1/2/3 answer this step.
-      const faultChoice = pressed.has('1') ? 0 : pressed.has('2') ? 1 : pressed.has('3') ? 2 : -1;
-      const events = stepPlane(plane, state, STEP);
-      stepSortie(sortie, plane, events, state.drop, faultChoice);
-      if (sortie.done) {
-        screen = SCREEN.LEDGER;
-        if (sortie.ledger && sortie.ledger.total > best) best = sortie.ledger.total;
-        status.textContent = `Sortie settled. ${sortie.note}`;
-      }
+    if (input.pressed.has('space')) charging = true;
+    if (charging && input.held) sweepNeedle(plane, STEP, NEEDLE_SPEED);
+    if (charging && input.released) {
+      const grade = launch(plane);
+      charging = false;
+      screen = SCREEN.FLY;
+      if (grade === 'perfect') announce('PERFECT RELEASE!', '#37b24d', 1.6);
+      else if (grade === 'great') announce('GREAT RELEASE', '#e8a100', 1.4);
+      else if (grade === 'overthrow') announce('OVERTHROWN!', '#c92a2a', 1.4);
+      status.textContent = 'Airborne. Hold to climb, let go to dive.';
+    }
+  } else if (screen === SCREEN.FLY) {
+    const control = input.held ? 1 : 0;
+    const thermal = thermalAt(course, plane.x, plane.y);
+    const landed = stepPlane(plane, control, STEP, course.windNow, thermal);
+    const events = stepCourse(course, plane, STEP);
+    for (const ev of events) {
+      if (ev.kind === 'ring') announce(`RING ×${ev.combo}  +${ev.points}`, '#e8a100', 1.1);
+    }
+    if (landed) {
+      const result = settleThrow(course, plane);
+      results.push(result);
+      screen = SCREEN.RESULTS;
+      if (results.length === 3 && totalScore() > best) best = totalScore();
+      status.textContent = `Throw settled: ${result.distance} metres, ${result.total} points.`;
+    }
+  } else if (screen === SCREEN.RESULTS) {
+    if (results.length < 3 && input.pressed.has('space')) startThrow(results.length);
+    else if (results.length === 3 && (input.pressed.has('r') || input.pressed.has('R'))) {
+      results = [];
+      startThrow(0);
     }
   }
-  input.clearPressed();
+  input.clearEdges();
 }
 
-function drawFrame(shotMarker) {
-  const objective = objectiveOf(sortie, plane);
-  const marker = shotMarker || (sortie.id === 'embers' && screen === SCREEN.FLY ? dropMarker(plane) : null);
-  drawScene(ctx, cam, world, plane, sortie, marker, cockpit);
-  if (screen === SCREEN.FLY) drawHud(ctx, cam, plane, sortie, objective);
-  if (screen === SCREEN.TITLE) drawTitle(ctx, cam, best);
-  if (screen === SCREEN.LEDGER && sortie.ledger) drawLedger(ctx, cam, sortie);
-  if (paused && screen === SCREEN.FLY) {
-    ctx.fillStyle = '#eaf2ff';
-    ctx.font = 'bold 26px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('PAUSED — P to resume', cam.w / 2, cam.h / 2);
+function drawFrame() {
+  drawScene(ctx, cam, plane, course);
+  if (screen === SCREEN.TITLE) drawTitle(ctx, cam, plane, throwIndex, best);
+  if (screen === SCREEN.FLY) drawHud(ctx, cam, plane, course, flash);
+  if (screen === SCREEN.RESULTS) {
+    drawResults(ctx, cam, results, totalScore(), gradeOf(totalScore()), results.length === 3);
   }
 }
