@@ -1,4 +1,4 @@
-// Ember Post: Night Lantern Run — the hand-in program (Node 22, standard library only).
+// PERFECT RELEASE — the hand-in program (Node 22, standard library only).
 // It copies game/ and screenshots/ from beside this file to /output and writes
 // /output/dossier.json with the kit's buildDossier, byte for byte as the gate rebuilds it.
 // Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -99,7 +99,7 @@ function dossierRefusals(dir: string, root: 'game' | 'app', caps: DossierCaps): 
     const shots = listing(shotsDir, 'screenshots/').filter((e) => e.isFile() && !e.name.startsWith('.')).map((e) => e.name).sort();
     if (shots.length === 0) found.push('dossier: screenshots/ holds no image (the first by name is the cover)');
     if (shots.length > maxShots) found.push(`dossier cap: screenshots/ has ${n(shots.length)} files (max ${n(maxShots)}): ${shots.join(', ')}`);
-    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x0a, 0x1a, 0x0a]);
     for (const name of shots) {
       const path = join(shotsDir, name);
       if (!/^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/.test(name)) found.push(`dossier: screenshots/${name}: a name is letters, digits and . _ -, 1 to 128 characters, not starting with . or -`);
