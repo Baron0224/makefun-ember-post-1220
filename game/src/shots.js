@@ -53,8 +53,8 @@ export function stageShot(name) {
     return { p, s, screen: SCREEN.FLY, marker: null, cockpit: false };
   }
   if (name === 'drop') {
-    // On the run-in to the first village with the marker walking onto the square.
-    const { p, s } = fly(1, 62, 48, false);
+    // On the run-in to the first village, marker ahead on the ground and the square in frame.
+    const { p, s } = fly(1, 47, 48, false);
     return { p, s, screen: SCREEN.FLY, marker: dropMarker(p), cockpit: false };
   }
   if (name === 'ledger') {

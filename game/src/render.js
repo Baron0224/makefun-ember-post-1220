@@ -10,14 +10,15 @@ export function makeCamera(w, h) {
   return { w, h, focal: h * 1.05, horizon: h * 0.44 };
 }
 
-function project(cam, p, x, z, alt) {
+function project(cam, p, x, z, alt, clampFwd) {
   const dx = x - p.x;
   const dz = z - p.z;
-  const sin = Math.sin(-p.heading);
-  const cos = Math.cos(-p.heading);
-  const fwd = dx * Math.sin(p.heading) + dz * Math.cos(p.heading);
-  const right = dx * cos - dz * sin;
-  if (fwd < 18) return null;
+  let fwd = dx * Math.sin(p.heading) + dz * Math.cos(p.heading);
+  const right = dx * Math.cos(p.heading) - dz * Math.sin(p.heading);
+  if (fwd < 18) {
+    if (!clampFwd) return null;
+    fwd = 18; // ground patches slide under the nose instead of vanishing at the frame edge
+  }
   const scale = cam.focal / fwd;
   return {
     x: cam.w / 2 + right * scale,
@@ -87,14 +88,17 @@ function drawTerrain(ctx, cam, world, p) {
     const corners = [
       [f.x - f.w / 2, f.z - f.d / 2], [f.x + f.w / 2, f.z - f.d / 2],
       [f.x + f.w / 2, f.z + f.d / 2], [f.x - f.w / 2, f.z + f.d / 2],
-    ].map(([x, z]) => project(cam, p, x, z, groundHeight(x, z)));
+    ].map(([x, z]) => project(cam, p, x, z, groundHeight(x, z), true));
     if (corners.some((c) => !c)) continue;
-    const tones = ['#1b2740', '#1e2c3a', '#232640', '#1a2f33', '#26233c'];
+    const tones = ['#2a3a5e', '#2e4a4a', '#3a3358', '#274a5e', '#42355e', '#2c4a3a'];
     ctx.fillStyle = tones[Math.floor(f.tone * tones.length)];
     ctx.beginPath();
     ctx.moveTo(corners[0].x, corners[0].y);
     for (let i = 1; i < 4; i += 1) ctx.lineTo(corners[i].x, corners[i].y);
     ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(160,190,240,0.16)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
   }
   ctx.fillStyle = '#ffd98a';
   for (const l of world.lights) {
