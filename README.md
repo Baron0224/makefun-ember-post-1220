@@ -15,16 +15,24 @@ small lantern plane working three sorties from the title screen:
 - **Dawn Return** — bring her home to the lit strip before the tank runs dry. Touchdown is
   judged on sink rate, speed, bank and centreline: feather, smooth, firm — or a crash.
 
-Every sortie ends at a settlement ledger: sortie score, fuel kept, hull damage and lantern
-relights, graded S to D. The flight model rewards throttle and turn discipline: control
-authority fades when slow, a nose-high crawl stalls (shake, warning, sink), fuel burns with
-throttle, and hard arrivals cost damage. The HUD is a lit instrument deck — speed and
-altitude tapes, a heading compass, an attitude ball, throttle/fuel/flame/hull gauges, stall
-and low-fuel warnings, and an objective arrow with range. Press **C** for the cockpit view.
+Faults strike mid-sortie — an engine sputter, wing icing, a fuel leak, a gear fault — and
+each opens a nine-second decision window: answer with **1**, **2** or **3**, or the fault
+decides for you. The right answer costs something small (primer fuel, a descent to warm
+air, a tank switch); the wrong one flies with you — fading power, heavy controls, a
+draining tank, drag to touchdown. Handled faults pay on the ledger; mishandled ones are
+paid for in fuel, hull and speed instead.
+
+Every sortie ends at a settlement ledger: sortie score, faults handled, fuel kept, hull
+damage and lantern relights, graded S to D. The flight model rewards throttle and turn
+discipline: control authority fades when slow, a nose-high crawl stalls (shake, warning,
+sink), fuel burns with throttle, and hard arrivals cost damage. The HUD is a lit
+instrument deck — speed and altitude tapes, a heading compass, an attitude ball,
+throttle/fuel/flame/hull gauges, stall and low-fuel warnings, a fault panel with its
+closing window, and an objective arrow with range. Press **C** for the cockpit view.
 
 Controls: **W/S** throttle (Shift/Ctrl too) · **↑/↓** pitch · **A/D** or **←/→** bank ·
-mouse held for fine control · **Space** drop pot · **B** brake · **P** pause · **R** restart ·
-**1–3** pick a sortie, **Enter** to fly.
+mouse held for fine control · **Space** drop pot · **1/2/3** answer a fault · **B** brake ·
+**P** pause · **R** restart · **1–3** pick a sortie on the title screen, **Enter** to fly.
 
 ## Run it
 
