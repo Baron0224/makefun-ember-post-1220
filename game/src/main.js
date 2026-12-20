@@ -51,7 +51,7 @@ if (shotName) {
   drawFrame(staged.marker);
   if (params.has('export')) {
     // Maker's screenshot export: the canvas itself, saved as a JPEG download.
-    const names = { cover: '1-cover.jpg', beacon: '2-beacon.jpg', drop: '3-drop.jpg', ledger: '4-ledger.jpg' };
+    const names = { cover: '1-cover.jpg', beacon: '2-beacon.jpg', fault: '3-fault.jpg', ledger: '4-ledger.jpg' };
     canvas.toBlob((blob) => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -94,8 +94,10 @@ function tick() {
     else {
       const state = input.read();
       if (state.brake) state.throttleDelta = -1;
+      // A live fault takes the pilot's 1/2/3 answer this step.
+      const faultChoice = pressed.has('1') ? 0 : pressed.has('2') ? 1 : pressed.has('3') ? 2 : -1;
       const events = stepPlane(plane, state, STEP);
-      stepSortie(sortie, plane, events, state.drop);
+      stepSortie(sortie, plane, events, state.drop, faultChoice);
       if (sortie.done) {
         screen = SCREEN.LEDGER;
         if (sortie.ledger && sortie.ledger.total > best) best = sortie.ledger.total;

@@ -29,17 +29,19 @@ export function stepPlane(p, input, dt) {
   p.bank += (input.bank - p.bank) * Math.min(1, dt * 4);
 
   // Speed chases the throttle, gravity always argues: climbing bleeds speed, diving gains it,
-  // and an empty tank means the engine stops arguing back. There is no hover.
-  const target = p.fuel > 0 ? p.throttle * PLANE.maxSpeed : 0;
+  // and an empty tank means the engine stops arguing back. There is no hover. A live fault
+  // (faults.js) scales the engine's power and adds its own drag on top.
+  const target = p.fuel > 0 ? p.throttle * PLANE.maxSpeed * (p.powerScale ?? 1) : 0;
   p.speed += (target - p.speed) * Math.min(1, dt * (PLANE.accel / Math.max(12, p.speed)));
   p.speed -= p.pitch * 9 * dt;
+  p.speed -= (p.dragExtra ?? 0) * dt;
   p.speed = clamp(p.speed, 0, PLANE.maxSpeed + 26);
 
   const authority = clamp(p.speed / 46, 0.25, 1); // controls fade when slow, never vanish
   p.stalled = p.speed < PLANE.stallSpeed;
   if (p.stalled) events |= EVENT.STALL;
 
-  p.heading += p.bank * PLANE.turnRate * authority * dt;
+  p.heading += p.bank * PLANE.turnRate * authority * (p.turnScale ?? 1) * dt;
   let climb = p.pitch * PLANE.climbRate * authority;
   if (p.stalled) climb = -7 - (PLANE.stallSpeed - p.speed) * 0.5;
   if (p.speed < 8) climb = -9; // parked in the air is not a state this wing offers
@@ -53,8 +55,8 @@ export function stepPlane(p, input, dt) {
   p.x = clamp(p.x, -bound, bound);
   p.z = clamp(p.z, -bound, bound);
 
-  // Fuel and flame: the two clocks every sortie is flown against.
-  if (p.fuel > 0) p.fuel = Math.max(0, p.fuel - PLANE.fuelBurn * p.throttle * dt / 100);
+  // Fuel and flame: the two clocks every sortie is flown against. A fuel leak runs its own.
+  if (p.fuel > 0) p.fuel = Math.max(0, p.fuel - PLANE.fuelBurn * p.throttle * dt / 100 - (p.fuelLeak ?? 0) * dt);
   if (p.flame > 0) {
     if (p.speed > FLAME.safeSpeed) p.flame -= FLAME.gutterRate * ((p.speed - FLAME.safeSpeed) / 10) * dt;
     else p.flame += FLAME.feedRate * dt;
@@ -92,6 +94,7 @@ export function gradeTouchdown(p) {
   points -= Math.max(0, p.speed - 34) * 9;
   points -= Math.abs(p.bank) * 260;
   points -= centre * 7;
+  if (p.gearStuck) points = Math.min(points, 560); // half-down gear never earns a feather
   points = Math.max(0, Math.round(points));
   const word = points >= 820 ? 'FEATHER' : points >= 620 ? 'SMOOTH' : points >= 420 ? 'FIRM' : 'HARD';
   return { word, points };

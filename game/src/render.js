@@ -234,8 +234,10 @@ function drawMarker(ctx, cam, p, marker) {
 }
 
 function drawPlane(ctx, cam, p) {
-  const cx = cam.w / 2 + p.bank * cam.w * 0.05;
-  const cy = cam.h * 0.72 - p.pitch * cam.h * 0.05;
+  // A sputtering engine shudders the whole airframe; the shake is the fault you can see.
+  const shudder = (p.shake ?? 0) * Math.sin(p.time * 41) * 3;
+  const cx = cam.w / 2 + p.bank * cam.w * 0.05 + shudder;
+  const cy = cam.h * 0.72 - p.pitch * cam.h * 0.05 + shudder * 0.6;
   const s = cam.h * 0.0016;
   ctx.save();
   ctx.translate(cx, cy);

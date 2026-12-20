@@ -14,6 +14,37 @@ export function drawHud(ctx, cam, p, sortie, objective) {
   drawGauges(ctx, cam, p);
   drawObjective(ctx, cam, p, sortie, objective);
   drawWarnings(ctx, cam, p, sortie);
+  drawFaultBanner(ctx, cam, sortie);
+}
+
+/** The fault decision panel: what struck, the three answers, and the window closing. */
+export function drawFaultBanner(ctx, cam, sortie) {
+  const a = sortie.faults && sortie.faults.active;
+  if (!a) return;
+  const w = Math.min(620, cam.w - 80);
+  const x = cam.w / 2 - w / 2;
+  const y = cam.h * 0.30;
+  ctx.fillStyle = 'rgba(46,26,8,0.92)';
+  ctx.strokeStyle = '#ffb056';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.rect(x, y, w, 118); ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffb056';
+  ctx.font = 'bold 21px system-ui, sans-serif';
+  ctx.fillText(`⚠ ${a.title} — ${a.symptom}`, cam.w / 2, y + 32);
+  ctx.font = 'bold 16px system-ui, sans-serif';
+  ctx.fillStyle = '#eaf2ff';
+  if (a.answered < 0) {
+    a.choices.forEach((c, i) => ctx.fillText(`[${i + 1}] ${c}`, cam.w / 2, y + 60 + i * 20));
+    // The decision window, draining.
+    ctx.fillStyle = '#232c42';
+    ctx.fillRect(x + 24, y + 104, w - 48, 7);
+    ctx.fillStyle = a.left < 3 ? '#ff6a5e' : '#ffb056';
+    ctx.fillRect(x + 24, y + 104, (w - 48) * Math.max(0, a.left / 9), 7);
+  } else {
+    ctx.fillText(sortie.faults.note || 'Fault answered.', cam.w / 2, y + 66);
+  }
 }
 
 function drawTape(ctx, x, y, value, unit, colour) {
@@ -165,6 +196,7 @@ export function drawTitle(ctx, cam, best) {
     '3  Dawn Return — land her smooth before the tank runs dry',
     '',
     'W/S throttle · ↑/↓ pitch · A/D bank · Space drop · C cockpit · P pause · R restart',
+    'Faults strike mid-sortie — answer them with 1 / 2 / 3 before the window closes',
     'Press 1–3 to choose a sortie, Enter to fly',
   ];
   lines.forEach((line, i) => ctx.fillText(line, cam.w / 2, cam.h * 0.47 + i * 24));
@@ -177,7 +209,7 @@ export function drawTitle(ctx, cam, best) {
 export function drawLedger(ctx, cam, sortie) {
   ctx.fillStyle = 'rgba(6,9,18,0.68)';
   ctx.fillRect(0, 0, cam.w, cam.h);
-  const w = 440; const h = 330;
+  const w = 440; const h = 360;
   const x = cam.w / 2 - w / 2; const y = cam.h / 2 - h / 2;
   ctx.fillStyle = '#101830';
   ctx.strokeStyle = '#ffd98a';

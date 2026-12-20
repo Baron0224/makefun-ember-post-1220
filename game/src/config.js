@@ -40,4 +40,6 @@ export const SCORE = {
   fuelBonus: 500,        // multiplied by the fuel fraction left at the settlement
   damagePenalty: 6,      // per point of hull damage
   relightPenalty: 80,    // each time the flame dies and must be relit at a beacon
+  faultHandled: 120,    // a mid-sortie fault answered with the right response
+  faultSteadied: 40,    // a fault answered with the middle response
 };

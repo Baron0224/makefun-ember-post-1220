@@ -1,7 +1,8 @@
 // The three sorties and the settlement ledger. Each sortie is a small state machine over the
 // flight state: beacons to thread, ember pots to drop, a runway to come home to. The ledger
 // is the same arithmetic the HUD warns about all flight — fuel kept, flame relights, damage.
-import { FLAME, SCORE, SORTIES } from './config.js';
+import { FLAME, SCORE, SORTIES, STEP } from './config.js';
+import { makeFaultDirector, stepFaults } from './faults.js';
 import { gradeTouchdown } from './flight.js';
 import { BEACONS, VILLAGES } from './world.js';
 
@@ -13,6 +14,7 @@ export function makeSortie(index) {
     beaconNext: 0,
     potsLeft: 3, potsDropped: [],
     relights: 0, flameOuts: 0,
+    faults: makeFaultDirector(index),
     score: 0, done: false, failed: false, note: '',
     ledger: null,
   };
@@ -36,8 +38,10 @@ export function dropMarker(p) {
   return { x: p.x + Math.sin(p.heading) * p.speed * fall, z: p.z + Math.cos(p.heading) * p.speed * fall };
 }
 
-export function stepSortie(s, p, events, dropped) {
+export function stepSortie(s, p, events, dropped, faultChoice = -1) {
   if (s.done) return;
+  stepFaults(s.faults, p, STEP, faultChoice);
+  if (s.faults.note) s.note = s.faults.note;
   if (events & 2) { // flame out
     s.flameOuts += 1;
     s.note = 'The lantern is out. Thread a beacon ring to relight it.';
@@ -94,10 +98,12 @@ function finish(s, p, won, note) {
   const fuelBonus = Math.round(SCORE.fuelBonus * p.fuel);
   const damageCost = Math.round(SCORE.damagePenalty * p.damage);
   const relightCost = SCORE.relightPenalty * s.relights;
-  const total = Math.max(0, s.score + fuelBonus - damageCost - relightCost);
+  const faultPoints = SCORE.faultHandled * s.faults.handled + SCORE.faultSteadied * s.faults.partial;
+  const total = Math.max(0, s.score + faultPoints + fuelBonus - damageCost - relightCost);
   s.ledger = {
     rows: [
       ['Sortie score', s.score],
+      [`Faults handled (${s.faults.handled}/${s.faults.struck})`, faultPoints],
       [`Fuel kept (${Math.round(p.fuel * 100)}%)`, fuelBonus],
       ['Hull damage', -damageCost],
       ['Lantern relights', -relightCost],
