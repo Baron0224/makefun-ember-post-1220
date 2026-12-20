@@ -43,6 +43,10 @@ function startSortie(index) {
 const params = new URLSearchParams(window.location.search);
 const shotName = params.get('shot');
 if (shotName) {
+  // Screenshot scenes render at a fixed 1280x800, whatever the window size.
+  canvas.width = 1280;
+  canvas.height = 800;
+  cam = makeCamera(canvas.width, canvas.height);
   const staged = stageShot(shotName);
   plane = staged.p;
   sortie = staged.s;
